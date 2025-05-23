@@ -10,6 +10,15 @@ pibooth-google-photo
 Its permits to upload the pictures to a `Google Photos`_ album. It requires an
 internet connection.
 
+.. note::
+   **Important API Update (March 2025)**
+
+   This plugin has been updated to comply with changes to the Google Photos API,
+   effective from March 2025. Due to these changes, you may be required to
+   re-authenticate with Google Photos when you first run the updated plugin,
+   even if you had previously authorized it. This is a one-time process to ensure
+   continued access and compliance with the new API guidelines.
+
 Install
 -------
 
