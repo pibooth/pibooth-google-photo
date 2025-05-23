@@ -92,8 +92,8 @@ class GooglePhotosApi(object):
     """
 
     URL = 'https://photoslibrary.googleapis.com/v1'
-    SCOPES = ['https://www.googleapis.com/auth/photoslibrary',
-              'https://www.googleapis.com/auth/photoslibrary.sharing']
+    SCOPES = ['https://www.googleapis.com/auth/photoslibrary.appendonly',
+              'https://www.googleapis.com/auth/photoslibrary.readonly.appcreateddata']
 
     def __init__(self, client_id_file, token_file="token.json"):
         self.client_id_file = client_id_file
