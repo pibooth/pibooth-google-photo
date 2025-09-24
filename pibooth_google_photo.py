@@ -66,8 +66,9 @@ def pibooth_startup(app, cfg):
 def state_processing_exit(app, cfg):
     """Upload picture to google photo album"""
     if hasattr(app, 'google_photos'):
+        album_name = cfg.get(SECTION, 'album_name').strip('\'"')
         photo_id = app.google_photos.upload(app.previous_picture_file,
-                                            cfg.get(SECTION, 'album_name'))
+                                            album_name)
 
         if photo_id is not None:
             app.previous_picture_url = app.google_photos.get_temp_url(photo_id)
@@ -107,7 +108,15 @@ class GooglePhotosApi(object):
 
     def _auth(self):
         """Open browser to create credentials."""
-        flow = InstalledAppFlow.from_client_secrets_file(self.client_id_file, scopes=self.SCOPES)
+        # The "out-of-band" flow is deprecated, see https://developers.google.com/identity/protocols/oauth2/resources/oob-migration
+        # We force the use of a local server by removing any "oob" redirect URI
+        # from the client secrets file.
+        with open(self.client_id_file, 'r') as f:
+            config = json.load(f)
+        if 'installed' in config and 'redirect_uris' in config['installed']:
+            config['installed']['redirect_uris'] = [u for u in config['installed']['redirect_uris']
+                                                    if u not in ('urn:ietf:wg:oauth:2.0:oob', 'oob')]
+        flow = InstalledAppFlow.from_client_config(config, scopes=self.SCOPES)
         return flow.run_local_server(port=0)
 
     def _save_credentials(self, credentials):

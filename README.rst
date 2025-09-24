@@ -82,10 +82,10 @@ The content of the **Credentials file** looks like this:
             {
             "client_id": "8723982792-sdjfhdkjhvfkd76.apps.googleusercontent.com",
             "client_secret": "HJAHZhjhi_HJI789798giEdPIbJ",
+            "project_id": "pibooth-test-344242",
             "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-            "token_uri": "https://www.googleapis.com/oauth2/v3/token",
-            "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-            "redirect_uris": ["urn:ietf:wg:oauth:2.0:oob","http://localhost"]
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs"
             }
     }
 
