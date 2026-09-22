@@ -38,8 +38,11 @@ Here below the new configuration options available in the `pibooth`_ configurati
 Picture URL
 -----------
 
-Uploaded picture URL is set to ``app.previous_picture_url`` attribute at the end of
-`processing` state (``state_processing_exit`` hook).
+The upload starts in the background when the `processing` state ends, so a slow
+connection does not hold the processing screen. ``app.previous_picture_url`` is
+``None`` until the upload finishes; it is then set to the uploaded picture's
+temporary URL if that picture is still the previous picture. Pending uploads
+are lost if pibooth exits before they finish.
 
 .. warning:: for security reason, URL will expire in 1 hour.
 

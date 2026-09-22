@@ -5,6 +5,10 @@
 import os
 import json
 import os.path
+import shutil
+import tempfile
+import threading
+from queue import Queue
 
 import requests
 try:
@@ -60,19 +64,59 @@ def pibooth_startup(app, cfg):
     else:
         LOGGER.info("Initialize Google Photos connection")
         app.google_photos = GooglePhotosApi(client_id_file, cfg.join_path(CACHE_FILE))
+        app.google_photos_uploader = GooglePhotosUploader(app)
 
 
 @pibooth.hookimpl
 def state_processing_exit(app, cfg):
-    """Upload picture to google photo album"""
+    """Queue the picture for upload without delaying the next state."""
     if hasattr(app, 'google_photos'):
-        photo_id = app.google_photos.upload(app.previous_picture_file,
-                                            cfg.get(SECTION, 'album_name'))
+        app.previous_picture_url = None
+        try:
+            app.google_photos_uploader.enqueue(app.previous_picture_file,
+                                               cfg.get(SECTION, 'album_name'))
+        except OSError:
+            LOGGER.exception("Can not queue Google Photos upload for '%s'",
+                             app.previous_picture_file)
 
-        if photo_id is not None:
-            app.previous_picture_url = app.google_photos.get_temp_url(photo_id)
-        else:
-            app.previous_picture_url = None
+
+class GooglePhotosUploader(object):
+    """Upload saved pictures sequentially on a background thread."""
+
+    def __init__(self, app):
+        self.app = app
+        self.queue = Queue()
+        worker = threading.Thread(target=self._run, name='google-photos-upload')
+        worker.daemon = True
+        worker.start()
+
+    def enqueue(self, filename, album_name):
+        # Keep a snapshot: pibooth may move the picture before a slow upload starts.
+        picture = tempfile.TemporaryFile()
+        try:
+            with open(filename, 'rb') as source:
+                shutil.copyfileobj(source, picture)
+            picture.seek(0)
+        except Exception:
+            picture.close()
+            raise
+        self.queue.put((filename, album_name, picture))
+
+    def _run(self):
+        while True:
+            filename, album_name, picture = self.queue.get()
+            try:
+                with picture:
+                    photo_id = self.app.google_photos.upload(
+                        filename, album_name, data=picture.read())
+                if photo_id is not None:
+                    url = self.app.google_photos.get_temp_url(photo_id)
+                    if self.app.previous_picture_file == filename:
+                        self.app.previous_picture_url = url
+            except Exception:
+                LOGGER.exception("Google Photos upload failure for '%s'", filename)
+            finally:
+                self.queue.task_done()
 
 
 class GooglePhotosApi(object):
@@ -204,7 +248,7 @@ class GooglePhotosApi(object):
         LOGGER.error("Can not create Google Photos album '%s'", album_name)
         return None
 
-    def upload(self, filename, album_name):
+    def upload(self, filename, album_name, data=None):
         """Upload a photo file to the given Google Photos album.
 
         :param filename: photo file full path
@@ -235,8 +279,9 @@ class GooglePhotosApi(object):
         self._session.headers["Content-type"] = "application/octet-stream"
         self._session.headers["X-Goog-Upload-Protocol"] = "raw"
 
-        with open(filename, mode='rb') as fp:
-            data = fp.read()
+        if data is None:
+            with open(filename, mode='rb') as fp:
+                data = fp.read()
 
         self._session.headers["X-Goog-Upload-File-Name"] = os.path.basename(filename)
 
